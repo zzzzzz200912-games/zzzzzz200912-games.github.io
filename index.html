@@ -269,5 +269,27 @@ $('b1').addEventListener('click',async()=>{
  }catch(e){s.textContent='مقدرتش أدخل الغرفة. لازم تفتح الصفحة من حسابك وصحابك يكونوا مدعوين.'}
 });
 </script>
+<script>
+/* hide the browser address bar: enter fullscreen on the first tap anywhere in the game */
+(function(){
+  var done=false;
+  function go(){
+    if(done)return;
+    var d=document.documentElement;
+    if(document.fullscreenElement||document.webkitFullscreenElement){done=true;return;}
+    var f=d.requestFullscreen||d.webkitRequestFullscreen||d.mozRequestFullScreen||d.msRequestFullscreen;
+    if(!f)return;
+    try{
+      var p=f.call(d);
+      if(p&&p.catch)p.catch(function(){});
+      done=true;
+      try{if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})}}catch(e){}
+    }catch(e){}
+  }
+  document.addEventListener('click',go,true);
+  document.addEventListener('touchend',go,true);
+  document.addEventListener('keydown',go,true);
+})();
+</script>
 </body>
 </html>
