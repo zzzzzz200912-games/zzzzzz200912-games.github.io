@@ -41,6 +41,28 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-of
 <p id="st"></p>
 </div></div>
 <script>
+const RELAY_URL='wss://last-one-standing-relay.zzzzzz200912-games.workers.dev/';
+function wsRoomApi(){
+ return {join:name=>new Promise((res,rej)=>{
+  const ws=new WebSocket(RELAY_URL+(RELAY_URL.indexOf('?')<0?'?':'&')+'room='+encodeURIComponent(name));let me=null;const peers=new Map();const hs={};let done=false;
+  const RMo={name,
+   peers(){const a=[{peer:me,isMe:true,sameTab:true,presence:RMo._mine||{}}];for(const[k,v]of peers)a.push({peer:k,isMe:false,sameTab:false,presence:v});return a},
+   async presence(d){RMo._mine=d;if(ws.readyState===1)ws.send(JSON.stringify({t:'pres',d}))},
+   async emit(type,d){if(ws.readyState===1)ws.send(JSON.stringify({t:'emit',type,d}))},
+   on(type,cb){hs[type]=cb},
+   async leave(){try{ws.close()}catch(e){}}};
+  ws.onopen=()=>ws.send(JSON.stringify({t:'join',room:name}));
+  ws.onerror=()=>{if(!done){done=true;rej(new Error('ws'))}};
+  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
+   if(m.t==='hello'){me=m.me;for(const p of m.peers)peers.set(p.peer,p.d||{});done=true;res(RMo)}
+   else if(m.t==='full'){if(!done){done=true;rej(new Error('full'))}}
+   else if(m.t==='pres')peers.set(m.peer,m.d||{});
+   else if(m.t==='left')peers.delete(m.peer);
+   else if(m.t==='ev'&&hs[m.type])hs[m.type]({data:m.d,isMe:false,peer:m.peer});};
+ })};
+}
+
+</script>
 const cv=document.getElementById('c'),g=cv.getContext('2d'),$=id=>document.getElementById(id);
 let W,H;
 function rs(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
@@ -228,7 +250,7 @@ $('b2').addEventListener('click',()=>{mode='solo';$('st').textContent='';init(Ma
 $('b1').addEventListener('click',async()=>{
  const s=$('st');s.textContent='بيتوصل...';
  try{
-  if(!R&&window.claude)R=await claude.use('room');
+  if(!R){if(window.claude){try{R=await claude.use('room')}catch(e){}}if(!R&&window.wsRoomApi)R=wsRoomApi()}
   if(!R){s.textContent='اللعب الأونلاين مش متاح لحسابك هنا. جرّب التدريب.';return}
   const raw=$('code').value.trim();
   const name='r'+(/^[a-z0-9_.-]+$/i.test(raw)?raw.toLowerCase():hsh(raw)).toString().slice(0,40);
